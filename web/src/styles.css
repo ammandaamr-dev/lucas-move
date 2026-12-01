@@ -133,7 +133,6 @@ select { appearance: auto; }
 .auth-hero { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
 .auth-hero .logo { align-items: center; font-size: 3.4rem; }
 .auth-tag { font: 700 .9rem var(--cond); letter-spacing: .3em; text-transform: uppercase; color: var(--muted); }
-.plate-art { width: min(360px, 90vw); height: auto; }
 .auth-card { width: min(420px, 100%); }
 .auth-card h1 { font: 400 1.8rem var(--display); text-transform: uppercase; }
 .auth-links { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }

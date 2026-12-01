@@ -57,22 +57,3 @@ export default function Auth() {
     </div>
   );
 }
-
-// Arte própria: barra e anilhas em perspectiva
-export function PlateArt() {
-  return (
-    <svg className="plate-art" viewBox="0 0 400 160" aria-hidden="true">
-      <defs>
-        <radialGradient id="pg" cx="50%" cy="40%" r="60%"><stop offset="0" stopColor="#3a3a40" /><stop offset="1" stopColor="#141417" /></radialGradient>
-        <linearGradient id="bar" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#d9d9dc" /><stop offset="1" stopColor="#6d6d73" /></linearGradient>
-      </defs>
-      <rect x="10" y="74" width="380" height="12" rx="4" fill="url(#bar)" />
-      {[60, 92, 308, 340].map((cx, i) => (
-        <g key={cx}>
-          <ellipse cx={cx} cy="80" rx={i % 3 === 0 ? 22 : 16} ry={i % 3 === 0 ? 70 : 54} fill="url(#pg)" stroke="#E52732" strokeWidth="3" />
-          <ellipse cx={cx} cy="80" rx="5" ry="12" fill="#0B0B0D" />
-        </g>
-      ))}
-    </svg>
-  );
-}
