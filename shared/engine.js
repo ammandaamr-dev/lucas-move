@@ -286,18 +286,48 @@ export function chooseLegDay(profile) {
   return avail[Math.floor(avail.length / 2)] ?? 2;
 }
 
-export function buildRulePlan(profile, analysis, weekStart, ctx = buildContext(profile, analysis, weekStart)) {
-  const avail = [...(profile.available_days || [])].sort((a, b) => a - b);
+// No máximo 5 dias de treino e pelo menos 2 de descanso. Com mais dias disponíveis,
+// escolhe os 5 (sempre com o dia de pernas) que evitam sequências longas sem descanso.
+export const MAX_TRAINING_DAYS = 5;
+export function chooseTrainingDays(profile) {
+  const avail = [...new Set(profile.available_days || [])].sort((a, b) => a - b);
   const legDay = chooseLegDay(profile);
-  const exp = profile.experience || 'iniciante';
-  const wIdx = weekIndex(weekStart);
-  const nStrength = clamp(avail.length, 1, exp === 'iniciante' ? 3 : 4);
+  if (avail.length <= MAX_TRAINING_DAYS) return avail;
   const others = avail.filter((d) => d !== legDay);
-  const upperDays = spread(others, nStrength - 1);
+  const streak = (set) => {
+    let best = 0;
+    for (let start = 0; start < 7; start++) {
+      let n = 0;
+      while (n < 7 && set.has((start + n) % 7)) n++;
+      best = Math.max(best, n);
+    }
+    return best;
+  };
+  let best = null;
+  const combos = (arr, k, from = 0, acc = []) => {
+    if (acc.length === k) {
+      const set = new Set([legDay, ...acc]);
+      const score = streak(set);
+      if (!best || score < best.score) best = { score, days: [...set].sort((a, b) => a - b) };
+      return;
+    }
+    for (let i = from; i < arr.length; i++) combos(arr, k, i + 1, [...acc, arr[i]]);
+  };
+  combos(others, MAX_TRAINING_DAYS - 1);
+  return best.days;
+}
+
+export function buildRulePlan(profile, analysis, weekStart, ctx = buildContext(profile, analysis, weekStart)) {
+  const legDay = chooseLegDay(profile);
+  const wIdx = weekIndex(weekStart);
+  // todos os dias de treino têm musculação; os outros são descanso
+  const training = chooseTrainingDays(profile);
+  const upperDays = training.filter((d) => d !== legDay);
   let foci;
   if (upperDays.length === 1) foci = ['upper'];
   else if (upperDays.length === 2) foci = profile.split_pref === 'push_pull' ? ['push', 'pull'] : profile.split_pref === 'full_upper' ? ['upper', 'upper'] : ['upper_a', 'upper_b'];
-  else foci = profile.split_pref === 'upper_ab' ? ['upper_a', 'upper_b', 'upper_a'] : ['push', 'pull', 'upper'];
+  else if (upperDays.length === 3) foci = profile.split_pref === 'upper_ab' ? ['upper_a', 'upper_b', 'upper_a'] : ['push', 'pull', 'upper'];
+  else foci = profile.split_pref === 'upper_ab' || profile.split_pref === 'full_upper' ? ['upper_a', 'upper_b', 'upper_a', 'upper_b'] : ['push', 'pull', 'upper_a', 'upper_b'];
 
   const days = Array.from({ length: 7 }, (_, d) => ({ day: d, date: addDays(weekStart, d), strength: null, run: null, abs: false }));
   days[legDay].strength = strengthDay('legs', profile, ctx, wIdx);
@@ -307,7 +337,8 @@ export function buildRulePlan(profile, analysis, weekStart, ctx = buildContext(p
   const nRuns = { nunca: 2, iniciante: 2, regular: 3, experiente: 3 }[profile.run_history] || 2;
   let types = profile.run_history === 'nunca' ? ['caminhada', 'caminhada'] : profile.run_history === 'iniciante' ? ['leve', 'resistencia'] : ['leve', 'intervalos', 'resistencia'];
   if (ctx.recovery || analysis.fatigue) types = types.map((t) => (t === 'intervalos' ? 'leve' : t));
-  const runCandidates = avail.filter((d) => d !== legDay);
+  // corrida só em dias de treino (depois da musculação de superiores), nunca no dia de pernas
+  const runCandidates = training.filter((d) => d !== legDay);
   const hardOk = (d) => d !== (legDay + 1) % 7 && d !== (legDay + 6) % 7;
   const assigned = [];
   const byPreference = [...types].sort((a, b) => (a === 'leve' || a === 'caminhada' ? 1 : 0) - (b === 'leve' || b === 'caminhada' ? 1 : 0));
@@ -327,8 +358,10 @@ export function buildRulePlan(profile, analysis, weekStart, ctx = buildContext(p
     days[day].run = runSession(type, Math.min(minutes, ctx.run.maxMinutes), ctx.run.pace);
   }
 
-  // ABS: sessões espaçadas, em dias diferentes do treino de pernas quando possível
-  const absDays = spread([0, 1, 2, 3, 4, 5, 6].filter((d) => d !== legDay), avail.length >= 4 ? 3 : 2);
+  // ABS: nos dias de treino, nunca em dia de descanso quando houver dias suficientes
+  const absPool = training.filter((d) => d !== legDay).length >= 2 ? training.filter((d) => d !== legDay)
+    : training.length >= 2 ? training : [0, 1, 2, 3, 4, 5, 6].filter((d) => d !== legDay);
+  const absDays = spread(absPool, training.length >= 4 ? 3 : 2);
   absDays.forEach((d) => { days[d].abs = true; });
   const coreDyn = ['abdominal-crunch', 'bicicleta', 'elevacao-pernas', 'mountain-climber', 'dead-bug'];
   const coreStab = ['prancha', 'prancha-lateral', 'hollow-hold'];
@@ -451,6 +484,9 @@ export function validatePlan(plan, ctx) {
       if (!(d.run.duration_min >= 10 && d.run.duration_min <= 180)) errors.push(`duração de corrida inválida no dia ${d.day}`);
     }
   }
+
+  const activeDays = days.filter((d) => d.strength || d.run).length;
+  if (activeDays > MAX_TRAINING_DAYS) errors.push(`${activeDays} dias de treino na semana; o máximo é ${MAX_TRAINING_DAYS}, com pelo menos 2 de descanso`);
 
   // volume do dia de pernas
   if (legDays.length === 1) {

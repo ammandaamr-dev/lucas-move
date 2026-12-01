@@ -196,3 +196,28 @@ test('catálogo: todo exercício tem instruções, erros, alternativa válida e 
   const legGroups = new Set(EXERCISES.filter((e) => e.region === 'legs').map((e) => e.group));
   for (const g of LEG_GROUPS) assert.ok(legGroups.has(g));
 });
+
+test('semana: 5 dias de treino e 2 de descanso quando há 6 ou 7 dias disponíveis', () => {
+  const lucas = { ...base, experience: 'iniciante', available_days: [0, 1, 2, 3, 4, 5], leg_day: 4, run_history: 'iniciante',
+    equipment: ['anilhas', 'rack', 'halteres', 'banco', 'polia', 'maquinas', 'barra_fixa', 'esteira'] };
+  for (const p of [lucas, { ...base, available_days: [0, 1, 2, 3, 4, 5, 6], leg_day: 3 }, { ...base, experience: 'avancado' }]) {
+    const a = analyzeWeek({ profile: p });
+    const ctx = buildContext(p, a, WEEK);
+    const v = validatePlan(buildRulePlan(p, a, WEEK, ctx), ctx);
+    assert.ok(v.ok, v.errors.join('; '));
+    const train = v.plan.days.filter((d) => d.strength);
+    const rest = v.plan.days.filter((d) => !d.strength && !d.run && !d.abs);
+    assert.equal(train.length, 5);
+    assert.equal(rest.length, 2);
+    assert.equal(train.filter((d) => d.strength.focus === 'legs').length, 1);
+    assert.ok(v.plan.days.every((d) => !d.run || d.strength), 'corrida só em dia de treino');
+  }
+  // plano com 6 dias de atividade é rejeitado
+  const p = { ...base };
+  const a = analyzeWeek({ profile: p });
+  const ctx = buildContext(p, a, WEEK);
+  const plan = buildRulePlan(p, a, WEEK, ctx);
+  const restDay = plan.days.find((d) => !d.strength && p.available_days.includes(d.day));
+  restDay.run = { type: 'leve', title: 'x', duration_min: 15, distance_km: null, effort: '', warmup: '', main: [], cooldown: '' };
+  assert.ok(validatePlan(plan, ctx).errors.some((e) => /máximo é 5/.test(e)));
+});

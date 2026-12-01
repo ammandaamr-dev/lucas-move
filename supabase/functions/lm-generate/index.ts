@@ -10,7 +10,7 @@
 
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2.119.1';
 import Anthropic from 'npm:@anthropic-ai/sdk@1.11.0';
-import { analyzeWeek, buildContext, buildRulePlan, validatePlan, safeCopyOfPlan, cronDecision, FOCUS, RUN_TYPES } from './shared/engine.js';
+import { analyzeWeek, buildContext, buildRulePlan, validatePlan, safeCopyOfPlan, cronDecision, chooseTrainingDays, FOCUS, RUN_TYPES } from './shared/engine.js';
 import { EXERCISES, hasEquipment } from './shared/catalog.js';
 import { addDays, localNow } from './shared/dates.js';
 
@@ -133,7 +133,9 @@ function planSchema(profile: any) {
 const SYSTEM = `Você é o treinador do LUCAS MOVE, um app pessoal de força, corrida e core. Você monta a semana de treino do Lucas em português do Brasil.
 Regras obrigatórias (o plano é rejeitado se alguma falhar):
 - Exatamente UM dia de musculação com focus "legs", no dia de pernas informado. Todo exercício de pernas (quadríceps, posteriores, glúteos, panturrilhas) fica nesse dia, com os quatro grupos presentes e 10 a 28 séries de pernas. Nenhum outro dia tem exercício de pernas.
+- Semana com no máximo 5 dias de treino e pelo menos 2 dias de descanso totais (sem musculação, corrida ou ABS). Use exatamente os dias de treino informados em dias_de_treino: todos com musculação, e os demais dias são descanso.
 - Os demais dias de musculação priorizam superiores. Use só dias disponíveis e só exercícios do catálogo enviado.
+- Corrida só em dias de treino, depois da musculação de superiores.
 - Corrida não conta como treino de pernas: nunca no dia de pernas; intervalos ou resistência nunca no dia antes nem no dia depois do dia de pernas. Total semanal de corrida dentro do limite informado.
 - Sem yoga. Sem falha muscular obrigatória: RIR mínimo 1. Séries entre 1 e 6.
 - load_kg só para exercícios com carga permitida informada e nunca acima do máximo permitido. Sem histórico: load_kg null e oriente por RIR.
@@ -149,6 +151,7 @@ async function aiPlan(profile: any, analysis: any, ctx: any, draft: any, previou
     semana: ctx.weekStart,
     dias_disponiveis: profile.available_days,
     dia_de_pernas: ctx.legDay,
+    dias_de_treino: chooseTrainingDays(profile),
     perfil: {
       idade: profile.age, experiencia: profile.experience, divisao_preferida: profile.split_pref, duracao_min: profile.session_minutes,
       equipamentos: profile.equipment, historico_corrida: profile.run_history, km_semana: profile.weekly_km, min_corrida_semana: profile.weekly_run_minutes,
