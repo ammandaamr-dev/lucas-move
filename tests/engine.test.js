@@ -102,7 +102,7 @@ function weekWith({ sets, pain = false, completed = true }) {
 
 test('progressão: só sobe com todas as séries no topo da faixa e RIR ≥ 2', () => {
   const prev = buildRulePlan(base, analyzeWeek({ profile: base }), '2026-11-30');
-  const main = prev.days[2].strength.exercises[0]; // agachamento, 4x6-8
+  const main = prev.days[2].strength.exercises[0]; // agachamento, 4x4-6
   const sets = Array.from({ length: main.sets }, () => ({ exercise_slug: main.slug, load_kg: 80, reps: 8, rir: 2 }));
   const input = weekWith({ sets });
   input.prevPlan = prev;
@@ -114,7 +114,7 @@ test('progressão: só sobe com todas as séries no topo da faixa e RIR ≥ 2', 
   assert.equal(up[main.slug].basis, 'progredir');
   assert.equal(up[main.slug].max, 84); // +5% limitado (80 * 0,05 = 4)
 
-  const short = structuredClone(input); short.sets[0].reps = 6;
+  const short = structuredClone(input); short.sets[0].reps = 5;
   assert.equal(allowedLoads(analyzeWeek(short))[main.slug].max, 80);
 
   const hard = structuredClone(input); hard.sets.forEach((s) => { s.rir = 1; });

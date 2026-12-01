@@ -203,12 +203,13 @@ function pick(list, equipment, used) {
 
 function dosage(ex, role, exp, recovery) {
   let sets; let reps; let rir; let rest;
+  // treino pesado: compostos com poucas repetições e descanso longo, sem falha obrigatória (RIR ≥ 1)
   if (role === 'main') {
-    sets = exp === 'iniciante' ? 3 : 4; reps = exp === 'avancado' ? '4-6' : exp === 'intermediario' ? '6-8' : '8-10'; rir = exp === 'iniciante' ? 3 : 2; rest = 150;
+    sets = exp === 'avancado' ? 5 : 4; reps = exp === 'avancado' ? '3-5' : exp === 'intermediario' ? '4-6' : '5-8'; rir = 2; rest = 180;
   } else if (ex.compound) {
-    sets = 3; reps = '8-10'; rir = 2; rest = 120;
+    sets = 4; reps = '6-8'; rir = 2; rest = 150;
   } else {
-    sets = 3; reps = ex.group === 'panturrilhas' ? '12-15' : '10-15'; rir = 2; rest = 60;
+    sets = 3; reps = ex.group === 'panturrilhas' ? '10-12' : '8-12'; rir = 2; rest = 90;
   }
   if (recovery) { sets = Math.max(2, sets - 1); rir += 1; }
   return { sets, reps, rir, rest_s: rest };

@@ -136,6 +136,7 @@ Regras obrigatórias (o plano é rejeitado se alguma falhar):
 - Semana com no máximo 5 dias de treino e pelo menos 2 dias de descanso totais (sem musculação, corrida ou ABS). Use exatamente os dias de treino informados em dias_de_treino: todos com musculação, e os demais dias são descanso.
 - Os demais dias de musculação priorizam superiores. Use só dias disponíveis e só exercícios do catálogo enviado.
 - Corrida só em dias de treino, depois da musculação de superiores.
+- Todos os dias de musculação são PESADOS: comece pelos compostos (supino, desenvolvimento, remadas, barra fixa, agachamento, terra), 4 a 5 séries de 3 a 8 repetições nos principais, 3 a 4 séries de 6 a 12 nos acessórios, descanso de 2 a 3 min nos compostos e RIR 2 (nunca até a falha). Nos dias que não são de pernas, só superiores.
 - Corrida não conta como treino de pernas: nunca no dia de pernas; intervalos ou resistência nunca no dia antes nem no dia depois do dia de pernas. Total semanal de corrida dentro do limite informado.
 - Sem yoga. Sem falha muscular obrigatória: RIR mínimo 1. Séries entre 1 e 6.
 - load_kg só para exercícios com carga permitida informada e nunca acima do máximo permitido. Sem histórico: load_kg null e oriente por RIR.
