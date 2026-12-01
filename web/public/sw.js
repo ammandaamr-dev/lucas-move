@@ -2,8 +2,8 @@
 // Páginas: rede primeiro, com a última versão em cache como reserva.
 // Arquivos do app e fontes: cache primeiro, atualizando em segundo plano.
 // Dados do Supabase não passam por aqui: o app guarda a última leitura e uma fila de registros.
-const VERSION = 'lm-v1';
-const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon.svg', './icons/icon-192.png'];
+const VERSION = 'lm-v2';
+const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './cover-wide.jpg', './cover-square.jpg'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));

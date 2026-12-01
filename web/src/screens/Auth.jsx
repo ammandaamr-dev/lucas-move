@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { supabase } from '../lib/supabase.js';
-import { Logo } from '../components/ui.jsx';
 
 export default function Auth() {
   const [mode, setMode] = useState('login');
@@ -34,8 +33,7 @@ export default function Auth() {
   return (
     <div className="auth">
       <div className="auth-hero">
-        <PlateArt />
-        <Logo />
+        <img className="auth-cover" src={`${import.meta.env.BASE_URL}cover-square.jpg`} alt="LUCAS MOVE" width="720" height="720" />
         <p className="auth-tag">Strength &amp; Performance</p>
       </div>
       <form className="card auth-card" onSubmit={submit}>

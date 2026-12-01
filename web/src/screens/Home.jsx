@@ -13,6 +13,7 @@ export default function Home({ go, open }) {
 
   return (
     <div className="stack">
+      <img className="cover" src={`${import.meta.env.BASE_URL}cover-wide.jpg`} alt="LUCAS MOVE" width="1200" height="632" />
       <section className="hero">
         <p className="eyebrow">{DOW_LONG[now.dow]}, {now.date.split('-').reverse().slice(0, 2).join('/')}</p>
         <h1 className="display">Bora, {name}.</h1>
