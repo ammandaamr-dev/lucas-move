@@ -87,7 +87,7 @@ export function ExerciseRow({ ex }) {
       <details>
         <summary>
           <span className="ex-name">{c?.name || ex.slug}</span>
-          <span className="ex-dose">{ex.sets}×{ex.reps} · RIR {ex.rir} · {Math.round(ex.rest_s / 60 * 10) / 10} min</span>
+          <span className="ex-dose">{Array.isArray(ex.pyramid) && ex.pyramid.length ? `Pirâmide ${ex.pyramid.join('-')}` : `${ex.sets}×${ex.reps}`} · RIR {ex.rir} · {Math.round(ex.rest_s / 60 * 10) / 10} min</span>
           <span className="ex-load">{ex.load_kg != null ? `${ex.load_kg} kg` : 'carga por RIR'}</span>
         </summary>
         {c && <ExerciseInfo c={c} note={ex.note} />}

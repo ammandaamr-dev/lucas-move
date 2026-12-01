@@ -221,3 +221,25 @@ test('semana: 5 dias de treino e 2 de descanso quando há 6 ou 7 dias disponíve
   restDay.run = { type: 'leve', title: 'x', duration_min: 15, distance_km: null, effort: '', warmup: '', main: [], cooldown: '' };
   assert.ok(validatePlan(plan, ctx).errors.some((e) => /máximo é 5/.test(e)));
 });
+
+test('repetições: séries de 10 ou pirâmide; pirâmide inválida é rejeitada', async () => {
+  const { PYRAMIDS } = await import('../shared/engine.js');
+  const shapes = Object.values(PYRAMIDS).map((p) => p.join('-'));
+  for (const w of ['2026-11-30', '2026-12-07']) {
+    const a = analyzeWeek({ profile: base });
+    const ctx = buildContext(base, a, w);
+    const v = validatePlan(buildRulePlan(base, a, w, ctx), ctx);
+    assert.ok(v.ok, v.errors.join('; '));
+    for (const d of v.plan.days.filter((x) => x.strength)) {
+      const [main, ...rest] = d.strength.exercises;
+      assert.ok(shapes.includes(main.pyramid.join('-')));
+      assert.equal(main.sets, main.pyramid.length);
+      for (const e of rest) { assert.equal(e.pyramid, null); assert.equal(e.reps, '10'); }
+    }
+  }
+  const a = analyzeWeek({ profile: base });
+  const ctx = buildContext(base, a, WEEK);
+  const plan = buildRulePlan(base, a, WEEK, ctx);
+  plan.days.find((d) => d.strength).strength.exercises[0].pyramid = [12, 0, 8];
+  assert.ok(validatePlan(plan, ctx).errors.some((e) => /pirâmide inválida/.test(e)));
+});

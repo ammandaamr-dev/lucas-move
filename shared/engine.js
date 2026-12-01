@@ -41,7 +41,9 @@ export function analyzeWeek(input) {
     if (s.completed) l.completedSets += 1;
     if (Number(s.load_kg) > l.lastLoad) l.lastLoad = Number(s.load_kg);
     if (s.rir != null) l.minRir = l.minRir == null ? s.rir : Math.min(l.minRir, s.rir);
-    const [, top] = parseRange(prescribed[s.exercise_slug]?.reps);
+    // pirâmide: a meta é a série de menos repetições (a mais pesada)
+    const pres = prescribed[s.exercise_slug];
+    const top = Array.isArray(pres?.pyramid) && pres.pyramid.length ? Math.min(...pres.pyramid) : parseRange(pres?.reps)[1];
     if (top == null || s.reps < top) l.hitTop = false;
   }
   for (const [slug, l] of Object.entries(lifts)) {
@@ -201,18 +203,29 @@ function pick(list, equipment, used) {
   return list.find((s) => BY_SLUG[s] && hasEquipment(BY_SLUG[s], equipment) && !used.has(s)) || null;
 }
 
-function dosage(ex, role, exp, recovery) {
-  let sets; let reps; let rir; let rest;
-  // treino pesado: compostos com poucas repetições e descanso longo, sem falha obrigatória (RIR ≥ 1)
+// Esquemas de repetições: séries de 10 ou pirâmide.
+// Pirâmide crescente: carga sobe e repetições descem a cada série (12-10-8-6).
+// Pirâmide crescente-decrescente: sobe até a série mais pesada e volta (12-10-8-10-12).
+export const PYRAMIDS = { crescente: [12, 10, 8, 6], 'crescente-decrescente': [12, 10, 8, 10, 12] };
+function dosage(ex, role, exp, recovery, wIdx = 0) {
+  let sets; let reps; let rir; let rest; let pyramid = null; let scheme;
   if (role === 'main') {
-    sets = exp === 'avancado' ? 5 : 4; reps = exp === 'avancado' ? '3-5' : exp === 'intermediario' ? '4-6' : '5-8'; rir = 2; rest = 180;
+    // principal: pirâmide, alternando o tipo a cada semana
+    scheme = wIdx % 2 ? 'crescente-decrescente' : 'crescente';
+    pyramid = [...PYRAMIDS[scheme]];
+    rir = 2; rest = 150;
   } else if (ex.compound) {
-    sets = 4; reps = '6-8'; rir = 2; rest = 150;
+    scheme = 'series-10'; sets = 4; reps = '10'; rir = 2; rest = 120;
   } else {
-    sets = 3; reps = ex.group === 'panturrilhas' ? '10-12' : '8-12'; rir = 2; rest = 90;
+    scheme = 'series-10'; sets = 3; reps = '10'; rir = 2; rest = 75;
   }
-  if (recovery) { sets = Math.max(2, sets - 1); rir += 1; }
-  return { sets, reps, rir, rest_s: rest };
+  if (recovery) {
+    if (pyramid) pyramid = pyramid.slice(0, 3);
+    else sets = Math.max(2, sets - 1);
+    rir += 1;
+  }
+  if (pyramid) { sets = pyramid.length; reps = `${Math.min(...pyramid)}-${Math.max(...pyramid)}`; }
+  return { sets, reps, rir, rest_s: rest, scheme, pyramid };
 }
 
 function strengthDay(focus, profile, ctx, wIdx) {
@@ -260,12 +273,13 @@ function strengthDay(focus, profile, ctx, wIdx) {
       warmup: WARMUP[f === 'legs' ? 'legs' : 'upper'],
       exercises: list.map(({ slug, role }) => {
         const ex = BY_SLUG[slug];
-        const d = dosage(ex, role, exp, ctx.recovery);
+        const d = dosage(ex, role, exp, ctx.recovery, wIdx);
         const allowed = ctx.allowed[slug];
         return {
           slug, ...d,
           load_kg: allowed ? allowed.max : null,
-          note: allowed ? (allowed.basis === 'progredir' ? `Subiu de ${allowed.last} kg: todas as séries completas com RIR ≥ 2.` : allowed.basis === 'recuperacao' ? 'Semana de recuperação: carga reduzida.' : 'Mantenha a carga até completar todas as séries no topo da faixa.')
+          note: d.pyramid ? `Pirâmide ${d.pyramid.join('-')}: ${d.scheme === 'crescente' ? 'aumente a carga a cada série' : 'aumente a carga até a série de ' + Math.min(...d.pyramid) + ' e depois volte a diminuir'}${allowed ? `; até ${allowed.max} kg na série mais pesada` : ''}.`
+            : allowed ? (allowed.basis === 'progredir' ? `Subiu de ${allowed.last} kg: todas as séries completas com RIR ≥ 2.` : allowed.basis === 'recuperacao' ? 'Semana de recuperação: carga reduzida.' : 'Mantenha a carga até completar todas as séries no topo da faixa.')
             : 'Sem histórico: escolha uma carga em que sobrem 2–3 repetições (RIR) e registre.',
         };
       }),
@@ -465,6 +479,13 @@ export function validatePlan(plan, ctx) {
         if (!hasEquipment(cat, profile.equipment)) errors.push(`${cat.name} exige equipamento que o Lucas não tem`);
         if (cat.region === 'legs' && d.strength.focus !== 'legs') errors.push(`${cat.name} (pernas) fora do dia de pernas (dia ${d.day})`);
         if (!(ex.sets >= 1 && ex.sets <= 6)) errors.push(`${cat.name}: séries fora de 1–6`);
+        if (ex.pyramid != null) {
+          if (!Array.isArray(ex.pyramid) || ex.pyramid.length < 3 || ex.pyramid.length > 6 || ex.pyramid.some((r) => !(Number.isInteger(r) && r >= 1 && r <= 30))) errors.push(`${cat.name}: pirâmide inválida`);
+          else {
+            if (ex.sets !== ex.pyramid.length) { fixes.push(`${cat.name}: séries ajustadas à pirâmide`); ex.sets = ex.pyramid.length; }
+            ex.reps = `${Math.min(...ex.pyramid)}-${Math.max(...ex.pyramid)}`;
+          }
+        }
         const [lo, hi] = parseRange(ex.reps);
         if (lo == null || lo < 1 || hi > 30 || lo > hi) errors.push(`${cat.name}: faixa de repetições inválida (${ex.reps})`);
         if (ex.rir == null || ex.rir < 1) { fixes.push(`${cat.name}: RIR ajustado para 1 (sem falha obrigatória)`); ex.rir = 1; }

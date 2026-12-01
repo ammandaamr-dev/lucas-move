@@ -88,11 +88,13 @@ function ExerciseLog({ n, ex, sets, ensureSession, onRest }) {
   const alt = BY_SLUG[BY_SLUG[ex.slug]?.alternative];
   const mine = sets.filter((s) => s.exercise_slug === slug).sort((a, b) => a.set_number - b.set_number);
   const [, top] = parseRange(ex.reps);
+  const pyr = Array.isArray(ex.pyramid) && ex.pyramid.length ? ex.pyramid : null;
+  const targetFor = (i) => (pyr ? pyr[Math.min(i, pyr.length - 1)] : top);
   const lastLoad = useMemo(() => {
     const prev = store.sets.filter((s) => s.exercise_slug === slug && s.load_kg != null).sort((a, b) => (a.logged_at < b.logged_at ? 1 : -1))[0];
     return prev?.load_kg ?? null;
   }, [store.sets, slug]);
-  const [form, setForm] = useState({ load: ex.load_kg ?? lastLoad ?? '', reps: top ?? '', rir: ex.rir ?? 2 });
+  const [form, setForm] = useState({ load: ex.load_kg ?? lastLoad ?? '', reps: targetFor(mine.length) ?? '', rir: ex.rir ?? 2 });
   const [editing, setEditing] = useState(null);
 
   function log() {
@@ -105,6 +107,7 @@ function ExerciseLog({ n, ex, sets, ensureSession, onRest }) {
       load_kg: form.load === '' ? null : Number(form.load), reps, rir: form.rir === '' ? null : Number(form.rir), completed: true, logged_at: base.logged_at || new Date().toISOString(),
     });
     if (!editing && mine.length + 1 < ex.sets + 3) onRest(ex.rest_s);
+    if (!editing) setForm((f) => ({ ...f, reps: targetFor(mine.length + 1) ?? f.reps }));
     setEditing(null);
   }
 
@@ -117,7 +120,13 @@ function ExerciseLog({ n, ex, sets, ensureSession, onRest }) {
         <h3><span className="ex-n">{n}</span> {c.name}</h3>
         {doneAll && <span className="chip chip-ok"><Icon name="check" size={14} /> Concluído</span>}
       </div>
-      <p className="ex-target">{ex.sets} séries × {ex.reps} reps · RIR {ex.rir} · descanso {ex.rest_s}s · {ex.load_kg != null ? `${ex.load_kg} kg sugeridos` : 'carga por RIR'}</p>
+      {pyr && (
+        <p className="pyramid" aria-label={`Pirâmide de ${pyr.join(', ')} repetições`}>
+          {pyr.map((r, i) => <span key={i} className={i < mine.length ? 'done' : i === mine.length ? 'next' : ''}>{r}</span>)}
+          <small>{pyr.at(-1) > Math.min(...pyr) ? 'Suba a carga até a série mais pesada e depois volte a diminuir' : 'Suba a carga a cada série'}</small>
+        </p>
+      )}
+      <p className="ex-target">{pyr ? `Pirâmide ${pyr.join('-')} reps` : `${ex.sets} séries × ${ex.reps} reps`} · RIR {ex.rir} · descanso {ex.rest_s}s · {ex.load_kg != null ? `${ex.load_kg} kg sugeridos` : 'carga por RIR'}</p>
       <details><summary>Técnica, erros comuns e alternativa</summary><ExerciseInfo c={c} note={ex.note} /></details>
       {alt && (
         <button className="btn-text small" onClick={() => setSlug(slug === ex.slug ? alt.slug : ex.slug)}>
