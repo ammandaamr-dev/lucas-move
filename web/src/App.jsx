@@ -56,12 +56,6 @@ function Shell() {
 
   // nova semana: aviso no app e notificação opcional
   const fresh = store.current && store.profile?.onboarded && store.profile.last_seen_plan_id !== store.current.id;
-  useEffect(() => {
-    if (!fresh) return;
-    if (store.profile.notify_new_week && 'Notification' in window && Notification.permission === 'granted' && store.profile.last_seen_plan_id) {
-      navigator.serviceWorker?.ready.then((reg) => reg.showNotification('LUCAS MOVE', { body: 'Sua nova semana de treino foi publicada.', icon: 'icons/icon-192.png' })).catch(() => {});
-    }
-  }, [fresh]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!store.loaded) return <div className="boot"><Logo /><Spinner label="Carregando seus dados" /></div>;
   if (!store.profile?.onboarded) return <Onboarding />;

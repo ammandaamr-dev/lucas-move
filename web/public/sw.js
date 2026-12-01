@@ -2,7 +2,7 @@
 // Páginas: rede primeiro, com a última versão em cache como reserva.
 // Arquivos do app e fontes: cache primeiro, atualizando em segundo plano.
 // Dados do Supabase não passam por aqui: o app guarda a última leitura e uma fila de registros.
-const VERSION = 'lm-v2';
+const VERSION = 'lm-v3';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './cover-wide.jpg', './cover-square.jpg'];
 
 self.addEventListener('install', (event) => {
@@ -49,10 +49,21 @@ self.addEventListener('fetch', (event) => {
   );
 });
 
+// Notificações push enviadas pelo servidor (funcionam com o app fechado)
+self.addEventListener('push', (event) => {
+  let d = {};
+  try { d = event.data ? event.data.json() : {}; } catch { d = { body: event.data?.text() }; }
+  event.waitUntil(self.registration.showNotification(d.title || 'LUCAS MOVE', {
+    body: d.body || '', tag: d.tag, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', data: { url: d.url || './' },
+  }));
+});
+
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  event.waitUntil(self.clients.matchAll({ type: 'window' }).then((list) => {
-    if (list[0]) return list[0].focus();
-    return self.clients.openWindow('./');
+  const url = new URL(event.notification.data?.url || './', self.registration.scope).href;
+  event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+    const open = list.find((c) => c.url.startsWith(self.registration.scope));
+    if (open) return open.focus();
+    return self.clients.openWindow(url);
   }));
 });

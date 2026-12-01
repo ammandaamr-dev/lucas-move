@@ -344,3 +344,10 @@ select { appearance: auto; }
 .pyramid span.done { background: var(--red, #E52732); border-color: transparent; color: #fff; }
 .pyramid span.next { border-color: var(--red, #E52732); color: var(--red, #E52732); }
 .pyramid small { flex-basis: 100%; color: var(--muted); }
+
+/* notificações */
+.row-gap { display: flex; flex-wrap: wrap; gap: 8px; }
+.row-gap .btn { flex: 1 1 160px; }
+.field.inline { flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; }
+.field.inline > span { margin: 0; }
+.field.inline input { max-width: 140px; }

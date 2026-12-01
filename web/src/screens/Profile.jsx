@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useStore } from '../lib/store.jsx';
 import { supabase, callGenerator } from '../lib/supabase.js';
 import { ConfirmButton, Icon, Spinner } from '../components/ui.jsx';
+import { pushSupported, isIOS, isStandalone, currentSubscription, loadPrefs, savePrefs, enablePush, disablePush, sendTest } from '../lib/push.js';
 import { ProfileStep, profileFormDefaults, stepErrors, toRow } from './Onboarding.jsx';
 
 const STEP_NAMES = ['Você', 'Agenda', 'Equipamentos', 'Cargas atuais', 'Corrida', 'Core', 'Saúde'];
@@ -16,6 +17,7 @@ export default function Profile() {
       <h1 className="display">Perfil</h1>
       <SystemStatus />
       <EditProfile />
+      <Notifications />
       <Preferences />
       <section className="card">
         <div className="card-head"><h2>Seus dados</h2></div>
@@ -116,23 +118,11 @@ function Preferences() {
   const store = useStore();
   const p = store.profile;
   const [err, setErr] = useState(null);
-  const supported = 'Notification' in window;
-
-  async function toggleNotify(on) {
-    setErr(null);
-    if (on && supported) {
-      const perm = await Notification.requestPermission();
-      if (perm !== 'granted') { setErr('O navegador não permitiu notificações.'); return; }
-    }
-    store.saveProfile({ notify_new_week: on }).catch((e) => setErr(e.message));
-  }
 
   return (
     <section className="card">
       <div className="card-head"><h2>Preferências</h2></div>
       <label className="switch"><input id="pref-motion" type="checkbox" checked={!!p.reduce_motion} onChange={(e) => store.saveProfile({ reduce_motion: e.target.checked })} /><span>Reduzir animações</span></label>
-      <label className="switch"><input id="pref-notify" type="checkbox" disabled={!supported} checked={!!p.notify_new_week} onChange={(e) => toggleNotify(e.target.checked)} /><span>Avisar quando a nova semana for publicada</span></label>
-      <p className="small muted">{supported ? 'O aviso aparece quando você abre o app depois da renovação.' : 'Este navegador não suporta notificações; o aviso aparece dentro do app.'}</p>
       {err && <p className="error">{err}</p>}
     </section>
   );
@@ -159,5 +149,74 @@ function ExportButton() {
       <button className="btn btn-ghost btn-block" onClick={run} disabled={busy}><Icon name="download" /> {busy ? 'Exportando…' : 'Exportar histórico (JSON)'}</button>
       {err && <p className="error">{err}</p>}
     </>
+  );
+}
+
+function Notifications() {
+  const store = useStore();
+  const [on, setOn] = useState(null); // null = verificando
+  const [prefs, setPrefs] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState(null);
+  const supported = pushSupported();
+  const needsInstall = isIOS() && !isStandalone();
+
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const [sub, pr] = await Promise.all([currentSubscription(), loadPrefs()]);
+        if (alive) { setOn(!!sub && Notification.permission === 'granted'); setPrefs(pr); }
+      } catch { if (alive) setOn(false); }
+    })();
+    return () => { alive = false; };
+  }, []);
+
+  async function run(fn) {
+    setBusy(true); setMsg(null);
+    try { await fn(); } catch (e) { setMsg({ ok: false, text: e.message }); } finally { setBusy(false); }
+  }
+  const enable = () => run(async () => {
+    const pr = await enablePush(store.now.weekStart);
+    setPrefs(pr); setOn(true);
+    const r = await sendTest().catch(() => null);
+    setMsg({ ok: true, text: r?.sent ? 'Notificações ligadas. Enviamos um teste agora.' : 'Notificações ligadas neste aparelho.' });
+  });
+  const disable = () => run(async () => { await disablePush(); setOn(false); setMsg({ ok: true, text: 'Notificações desligadas neste aparelho.' }); });
+  const change = (patch) => run(async () => setPrefs(await savePrefs(patch)));
+  const test = () => run(async () => {
+    const r = await sendTest();
+    setMsg(r.sent ? { ok: true, text: 'Teste enviado.' } : { ok: false, text: 'Nenhum aparelho recebeu. Desligue e ligue de novo.' });
+  });
+
+  return (
+    <section className="card">
+      <div className="card-head"><h2>Notificações</h2></div>
+      {!supported ? <p className="muted small">Este navegador não recebe notificações. No Android, use o Chrome; no iPhone, adicione o app à Tela de Início.</p>
+        : needsInstall ? <p className="note">No iPhone, as notificações só funcionam com o app instalado: toque em Compartilhar → Adicionar à Tela de Início e abra o LUCAS MOVE por lá.</p>
+        : on === null ? <Spinner label="Verificando" />
+        : !on ? (
+          <>
+            <p className="small muted">Receba avisos mesmo com o app fechado: semana nova, treino do dia e desafios.</p>
+            <button className="btn btn-red btn-block" disabled={busy || !store.online} onClick={enable}><Icon name="bell" /> {busy ? 'Ligando…' : 'Ligar notificações'}</button>
+          </>
+        ) : (
+          <>
+            <label className="switch"><input id="notif-week" type="checkbox" checked={prefs?.new_week ?? true} disabled={busy} onChange={(e) => change({ new_week: e.target.checked })} /><span>Semana nova publicada (segunda de manhã)</span></label>
+            <label className="switch"><input id="notif-daily" type="checkbox" checked={prefs?.daily ?? true} disabled={busy} onChange={(e) => change({ daily: e.target.checked })} /><span>Lembrete do treino do dia</span></label>
+            {(prefs?.daily ?? true) && (
+              <label className="field inline"><span>Horário do lembrete</span>
+                <input id="notif-time" type="time" value={prefs?.daily_time || '07:00'} disabled={busy} onChange={(e) => e.target.value && change({ daily_time: e.target.value })} />
+              </label>
+            )}
+            <label className="switch"><input id="notif-challenges" type="checkbox" checked={prefs?.challenges ?? true} disabled={busy} onChange={(e) => change({ challenges: e.target.checked })} /><span>Desafios ABS e RUN (sábado, se faltar para a meta)</span></label>
+            <div className="row-gap">
+              <button className="btn btn-ghost" disabled={busy} onClick={test}>Enviar teste</button>
+              <button className="btn btn-ghost" disabled={busy} onClick={disable}>Desligar neste aparelho</button>
+            </div>
+          </>
+        )}
+      {msg && <p className={msg.ok ? 'note' : 'error'} role="status">{msg.text}</p>}
+    </section>
   );
 }
