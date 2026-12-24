@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore, uid } from '../lib/store.jsx';
 import { BY_SLUG, estimate1RM } from '@shared/catalog.js';
-import { parseRange } from '@shared/engine.js';
+import { doseText, parseRange } from '@shared/engine.js';
 import { DOW_LONG } from '@shared/dates.js';
 import { Icon } from '../components/ui.jsx';
 import { ExerciseInfo } from './Workouts.jsx';
@@ -89,7 +89,8 @@ function ExerciseLog({ n, ex, sets, ensureSession, onRest }) {
   const mine = sets.filter((s) => s.exercise_slug === slug).sort((a, b) => a.set_number - b.set_number);
   const [, top] = parseRange(ex.reps);
   const pyr = Array.isArray(ex.pyramid) && ex.pyramid.length ? ex.pyramid : null;
-  const targetFor = (i) => (pyr ? pyr[Math.min(i, pyr.length - 1)] : top);
+  const timed = ex.unit === 'seconds' && c.unit === 'seconds'; // o tempo vai no campo de repetições, em segundos
+  const targetFor = (i) => (pyr ? pyr[Math.min(i, pyr.length - 1)] : i < (ex.warmup_sets || 0) ? ex.warmup_reps : top);
   const lastLoad = useMemo(() => {
     const prev = store.sets.filter((s) => s.exercise_slug === slug && s.load_kg != null).sort((a, b) => (a.logged_at < b.logged_at ? 1 : -1))[0];
     return prev?.load_kg ?? null;
@@ -126,7 +127,8 @@ function ExerciseLog({ n, ex, sets, ensureSession, onRest }) {
           <small>{pyr.at(-1) > Math.min(...pyr) ? 'Suba a carga até a série mais pesada e depois volte a diminuir' : 'Suba a carga a cada série'}</small>
         </p>
       )}
-      <p className="ex-target">{pyr ? `Pirâmide ${pyr.join('-')} reps` : `${ex.sets} séries × ${ex.reps} reps`} · RIR {ex.rir} · descanso {ex.rest_s}s · {ex.load_kg != null ? `${ex.load_kg} kg sugeridos` : 'carga por RIR'}</p>
+      <p className="ex-target">{doseText(ex)}{ex.unit === 'seconds' ? '' : ' reps'}{ex.rir != null ? ` · RIR ${ex.rir}` : ''} · descanso {ex.rest_s}s{ex.load_kg != null ? ` · ${ex.load_kg} kg sugeridos` : c.region === 'core' ? '' : ex.rir != null ? ' · carga por RIR' : ' · carga livre'}</p>
+      {ex.obs && <p className="note">{ex.obs}</p>}
       <details><summary>Técnica, erros comuns e alternativa</summary><ExerciseInfo c={c} note={ex.note} /></details>
       {alt && (
         <button className="btn-text small" onClick={() => setSlug(slug === ex.slug ? alt.slug : ex.slug)}>
@@ -136,7 +138,7 @@ function ExerciseLog({ n, ex, sets, ensureSession, onRest }) {
 
       {mine.length > 0 && (
         <table className="sets">
-          <thead><tr><th>Série</th><th>kg</th><th>Reps</th><th>RIR</th><th /></tr></thead>
+          <thead><tr><th>Série</th><th>kg</th><th>{timed ? 'Seg.' : 'Reps'}</th><th>RIR</th><th /></tr></thead>
           <tbody>
             {mine.map((s) => (
               <tr key={s.id}>
@@ -154,7 +156,7 @@ function ExerciseLog({ n, ex, sets, ensureSession, onRest }) {
 
       <div className="set-form">
         <label><span>kg</span><input id={`load-${ex.slug}`} type="number" inputMode="decimal" min={0} step={0.5} value={form.load} onChange={(e) => setForm({ ...form, load: e.target.value })} /></label>
-        <label><span>Reps</span><input id={`reps-${ex.slug}`} type="number" inputMode="numeric" min={0} max={200} value={form.reps} onChange={(e) => setForm({ ...form, reps: e.target.value })} /></label>
+        <label><span>{timed ? 'Segundos' : 'Reps'}</span><input id={`reps-${ex.slug}`} type="number" inputMode="numeric" min={0} max={200} value={form.reps} onChange={(e) => setForm({ ...form, reps: e.target.value })} /></label>
         <label><span>RIR</span>
           <select id={`rir-${ex.slug}`} value={form.rir} onChange={(e) => setForm({ ...form, rir: e.target.value })}>
             {[0, 1, 2, 3, 4, 5].map((r) => <option key={r} value={r}>{r}</option>)}

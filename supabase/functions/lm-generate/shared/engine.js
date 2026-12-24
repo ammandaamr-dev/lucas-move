@@ -17,6 +17,17 @@ const parseRange = (r) => {
 };
 export { parseRange };
 
+// Texto curto das séries: "4×8 a 12", "2×15 aquecimento + 4×8 a 12", "6×1 min", "Pirâmide 12-10-8-6"
+export function doseText(ex) {
+  if (Array.isArray(ex.pyramid) && ex.pyramid.length) return `Pirâmide ${ex.pyramid.join('-')}`;
+  if (ex.unit === 'seconds') {
+    const s = Number(ex.reps);
+    return `${ex.sets}×${s % 60 === 0 ? `${s / 60} min` : `${s} s`}`;
+  }
+  if (ex.warmup_sets) return `${ex.warmup_sets}×${ex.warmup_reps} aquecimento + ${ex.sets - ex.warmup_sets}×${ex.reps}`;
+  return `${ex.sets}×${ex.reps}`;
+}
+
 // ------------------------------------------------------------------ análise da semana anterior
 /**
  * input: { profile, prevPlan, sets, runs, sessions, absChallenge, absEntries, runChallenge, recentPlans }

@@ -56,12 +56,14 @@ function SystemStatus() {
               ? <span>Ativo. Toda segunda às 00h no fuso {store.tz}, mesmo com o app fechado. Última verificação: {fmt(s.scheduler.last_tick_at)}.</span>
               : <span>Não configurado. A semana não renova sozinha até ele ser ativado.</span>}
           </li>
-          <li className={s.ai_configured ? 'ok' : 'warn'}>
+          {store.current?.plan?.fixed ? (
+            <li className="ok"><b>Treino</b><span>Fixo: o mesmo treino se repete toda semana, de segunda a sexta. Dias, dia de pernas e equipamentos do perfil não mudam esse treino.</span></li>
+          ) : <li className={s.ai_configured ? 'ok' : 'warn'}>
             <b>IA</b>
             {s.ai_configured
               ? <span>Configurada no servidor. Cada plano passa pela validação antes de publicar.</span>
               : <span>Não configurada. Os planos são gerados por regras determinísticas, também validadas.</span>}
-          </li>
+          </li>}
         </ul>
       )}
       <h3>Esta semana</h3>

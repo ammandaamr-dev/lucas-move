@@ -11,6 +11,7 @@
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2.119.1';
 import Anthropic from 'npm:@anthropic-ai/sdk@1.11.0';
 import { analyzeWeek, buildContext, buildRulePlan, validatePlan, safeCopyOfPlan, cronDecision, chooseTrainingDays, FOCUS, RUN_TYPES } from './shared/engine.js';
+import { FIXED_WEEK, buildFixedPlan } from './shared/fixed.js';
 import { EXERCISES, hasEquipment } from './shared/catalog.js';
 import { addDays, localNow } from './shared/dates.js';
 
@@ -197,7 +198,11 @@ async function generateForUser(userId: string, weekStart: string, trigger: 'cron
     const draft = buildRulePlan(profile, analysis, weekStart, ctx);
 
     let plan: any = null; let source = 'rules'; let model: string | null = null; let errors: string[] | null = null; let aiError: string | null = null;
-    if (AI_KEY) {
+    if (FIXED_WEEK) {
+      // treino fixo: a mesma semana toda segunda, sem IA nem gerador
+      ctx.recovery = false;
+      plan = buildFixedPlan(profile, analysis, weekStart);
+    } else if (AI_KEY) {
       for (let i = 0; i < 2 && !plan; i++) {
         if (Date.now() - started > TIME_BUDGET_MS * 0.6 && i > 0) break;
         try {

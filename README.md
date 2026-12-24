@@ -6,7 +6,8 @@ App pessoal (PWA, pt-BR) de musculação pesada com progressão de carga, corrid
 - **Frontend:** React + Vite em `web/`, publicado no GitHub Pages pelo workflow `.github/workflows/pages.yml`.
 - **Backend:** Supabase (tabelas com prefixo `lm_`, RLS por usuário) em `supabase/migrations/`.
 - **Geração semanal:** Edge Function `supabase/functions/lm-generate`, chamada de hora em hora pelo `pg_cron`; renova a semana às 00h de segunda no fuso de cada usuário, mesmo com o app fechado. A IA (Claude, saída JSON estruturada) propõe o plano e o validador determinístico em `shared/engine.js` decide; sem chave de IA, o plano é gerado por regras. Se tudo falhar, um plano seguro é publicado e o sistema tenta de novo.
-- **Código compartilhado:** `shared/` (catálogo, datas, motor). Depois de alterar, copie para `supabase/functions/lm-generate/shared/` e publique a função de novo.
+- **Treino fixo:** `shared/fixed.js` define a semana fixa (segunda a sexta). Enquanto `FIXED_WEEK` existir, a renovação de segunda repete esse treino em vez de usar a IA ou as regras; só as cargas sugeridas, a corrida e as metas dos desafios mudam. Para voltar à geração automática, defina `FIXED_WEEK = null`.
+- **Código compartilhado:** `shared/` (catálogo, datas, motor, treino fixo). Depois de alterar, copie para `supabase/functions/lm-generate/shared/` e publique a função de novo.
 
 ## Desenvolvimento
 
