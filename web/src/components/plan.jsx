@@ -4,7 +4,8 @@ import { Icon } from './ui.jsx';
 export function PlanBadge({ plan }) {
   if (!plan) return null;
   const chips = [];
-  if (plan.is_safe_fallback) chips.push(<span key="f" className="chip chip-warn" title="A geração falhou; este é um plano seguro e o sistema tenta de novo automaticamente.">Plano seguro</span>);
+  if (plan.plan?.fixed) chips.push(<span key="x" className="chip chip-red">Treino fixo</span>);
+  else if (plan.is_safe_fallback) chips.push(<span key="f" className="chip chip-warn" title="A geração falhou; este é um plano seguro e o sistema tenta de novo automaticamente.">Plano seguro</span>);
   else if (plan.source === 'ai') chips.push(<span key="a" className="chip chip-red">Gerado por IA e validado</span>);
   else chips.push(<span key="r" className="chip">Gerado por regras</span>);
   if (plan.is_recovery_week) chips.push(<span key="rec" className="chip chip-blue">Semana de recuperação</span>);

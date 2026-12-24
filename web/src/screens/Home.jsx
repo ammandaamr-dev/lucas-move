@@ -67,7 +67,7 @@ function PlanHome({ store, go, open }) {
           <p className="rest">Dia de descanso. Recuperação também é treino.</p>
         )}
         {today.strength && (
-          <TodayItem icon="dumbbell" title={today.strength.title} meta={`${today.strength.exercises.length} exercícios · ${today.strength.focus === 'legs' ? 'dia único de pernas' : 'superiores'}`}
+          <TodayItem icon="dumbbell" title={today.strength.title} meta={`${today.strength.exercises.length} exercícios${plan.fixed ? '' : today.strength.focus === 'legs' ? ' · dia único de pernas' : ' · superiores'}`}
             done={todayDone.has('strength')} action={() => open({ day: today.day, kind: 'strength' })} legs={today.strength.focus === 'legs'} />
         )}
         {today.run && (

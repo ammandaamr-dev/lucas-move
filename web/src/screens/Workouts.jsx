@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useStore } from '../lib/store.jsx';
 import { BY_SLUG } from '@shared/catalog.js';
+import { doseText } from '@shared/engine.js';
 import { addDays, DOW_LONG } from '@shared/dates.js';
 import { Empty, Icon, MoveIcon } from '../components/ui.jsx';
 import { DayStrip, Legend, PlanBadge, doneByDate } from '../components/plan.jsx';
@@ -40,7 +41,7 @@ export default function Workouts({ open }) {
           <div className="block">
             <div className={`block-head ${d.strength.focus === 'legs' ? 'legs' : ''}`}>
               <Icon name="dumbbell" /><h3>{d.strength.title}</h3>
-              {d.strength.focus === 'legs' && <span className="chip chip-red">Dia único de pernas</span>}
+              {d.strength.focus === 'legs' && !plan.fixed && <span className="chip chip-red">Dia único de pernas</span>}
             </div>
             <details className="warmup"><summary>Aquecimento</summary><ul>{d.strength.warmup.map((w) => <li key={w}>{w}</li>)}</ul></details>
             <ol className="ex-list">
@@ -87,11 +88,12 @@ export function ExerciseRow({ ex }) {
       <details>
         <summary>
           <span className="ex-name">{c?.name || ex.slug}</span>
-          <span className="ex-dose">{Array.isArray(ex.pyramid) && ex.pyramid.length ? `Pirâmide ${ex.pyramid.join('-')}` : `${ex.sets}×${ex.reps}`} · RIR {ex.rir} · {Math.round(ex.rest_s / 60 * 10) / 10} min</span>
-          <span className="ex-load">{ex.load_kg != null ? `${ex.load_kg} kg` : 'carga por RIR'}</span>
+          <span className="ex-dose">{doseText(ex)}{ex.rir != null ? ` · RIR ${ex.rir}` : ''} · descanso {ex.rest_s}s</span>
+          {c?.region !== 'core' && <span className="ex-load">{ex.load_kg != null ? `${ex.load_kg} kg` : ex.rir != null ? 'carga por RIR' : 'carga livre'}</span>}
         </summary>
         {c && <ExerciseInfo c={c} note={ex.note} />}
       </details>
+      {ex.obs && <p className="note">{ex.obs}</p>}
     </li>
   );
 }
